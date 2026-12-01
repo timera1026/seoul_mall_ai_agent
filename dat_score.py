@@ -14,7 +14,11 @@
   생존     15%  폐업률 (낮을수록 좋음)                      이 업종이 여기서 오래 버틴다
   추세     15%  직전 분기 대비 유동인구·점포당 매출 증감      좋아지는 동네다
 
-- 데이터가 없거나 점포가 너무 적어 믿기 어려운 항목은 0.5(중간)로 두고 '데이터 부족'으로 표시한다.
+- 데이터가 없거나 점포가 너무 적어 믿기 어려운 항목은 '중간보다 조금 아래(40점)'로 본다.
+  (같은 업종 가게가 0곳인 상권이 경쟁 항목 하나로 1등이 되는 것을 막기 위한 보수적 처리)
+- 5개 항목을 평균 내면 대부분 50점 근처로 몰리므로(평균 효과), 최종 점수는 그 종합값을
+  '서울에서 같은 업종을 하는 상권들 사이의 순위'로 다시 펼친다.
+  → 닻 점수 80점 = 서울 같은 업종 상권 중 상위 20%.
 - 매물 월세를 알면 rent_adjust()로 '임대료 ÷ 예상 매출' 비율에 따라 감점한다.
 - 가중치·등급 기준은 아래 WEIGHTS, GRADES만 바꾸면 전체에 반영된다.
 
@@ -36,11 +40,13 @@ WEIGHTS = {"수요": 0.30, "매출력": 0.25, "경쟁": 0.15, "생존": 0.15, "�
 
 # (최소 점수, 등급, 한 줄 판정)
 GRADES = [
-    (75, "A", "적극 검토할 만한 자리"),
-    (60, "B", "검토해 볼 만한 자리"),
-    (45, "C", "신중하게 따져볼 자리"),
-    (0, "D", "다른 자리를 먼저 찾아볼 것"),
+    (80, "A", "적극 검토할 만한 자리 (서울 상위 20%)"),
+    (60, "B", "검토해 볼 만한 자리 (상위 40%)"),
+    (40, "C", "신중하게 따져볼 자리 (중간)"),
+    (0, "D", "다른 자리를 먼저 찾아볼 것 (하위 40%)"),
 ]
+MIN_KNOWN_ITEMS = 3  # 이보다 적은 항목만 알면 점수를 '참고용'으로 표시
+UNKNOWN_VALUE = 0.4  # 모르는 항목은 중간(0.5)보다 조금 낮게
 
 # 임대료 ÷ 예상 월매출 비율에 따른 감점 (비율 상한, 감점)
 RENT_PENALTY = [(0.15, 0), (0.20, 5), (0.25, 12), (9.99, 20)]
@@ -187,6 +193,14 @@ def svc_metrics(svc, target_ages=None, ctx=None):
         "생존": _sorted("폐업률"),
         "추세": _sorted("추세"),
     }
+    # 항목별 백분위 → 가중평균(종합값, 모르는 항목은 0.4) → 서울 내 순위로 다시 펼친다
+    for m in rows.values():
+        parts = _parts(m, dist)
+        m["_parts"] = parts
+        known = [p for p in parts.values() if p is not None]
+        m["_composite"] = sum(WEIGHTS[k] * (p if p is not None else UNKNOWN_VALUE) for k, p in parts.items()) if known else None
+    dist["종합"] = sorted(m["_composite"] for m in rows.values() if m["_composite"] is not None)
+
     out = (rows, dist, seoul_median)
     with _LOCK:
         _METRICS_CACHE[cache_key] = out
@@ -260,27 +274,36 @@ def _reasons(m, parts):
     return out
 
 
-def _score_row(m, dist):
-    raw_parts = {
+def _parts(m, dist):
+    return {
         "수요": _pct(dist["수요"], m["하루_관심_유동인구"]),
         "매출력": _pct(dist["매출력"], m["점포당_원매출"]),
         "경쟁": _pct(dist["경쟁"], m["점포1곳당_관심고객"]),
         "생존": _inv(_pct(dist["생존"], m["폐업률"])),  # 폐업률은 낮을수록 좋다
         "추세": _pct(dist["추세"], m["추세"]),
     }
-    score = 100 * sum(WEIGHTS[k] * (p if p is not None else 0.5) for k, p in raw_parts.items())
-    score = round(score, 1)
+
+
+def _score_row(m, dist):
+    parts = m["_parts"]
+    comp = m["_composite"]
+    rank = _pct(dist["종합"], comp) if comp is not None else None
+    score = round(100 * rank, 1) if rank is not None else 50.0
     g, label = grade_of(score)
-    missing = [k for k, p in raw_parts.items() if p is None]
-    return {
+    missing = [k for k, p in parts.items() if p is None]
+    out = {
         "닻_점수": score,
         "등급": g,
         "판정": label,
-        "항목별_서울_순위": {k: (_top(p) if p is not None else "데이터 부족(중간값으로 계산)") for k, p in raw_parts.items()},
-        "항목별_점수": {k: (round(100 * p) if p is not None else None) for k, p in raw_parts.items()},
-        "근거": _reasons(m, raw_parts),
+        "서울_순위": _top(rank) if rank is not None else None,
+        "항목별_서울_순위": {k: (_top(p) if p is not None else "데이터 부족(40점으로 계산)") for k, p in parts.items()},
+        "항목별_점수": {k: (round(100 * p) if p is not None else None) for k, p in parts.items()},
+        "근거": _reasons(m, parts),
         "데이터_부족_항목": missing,
     }
+    if len(parts) - len(missing) < MIN_KNOWN_ITEMS:
+        out["신뢰도"] = "낮음 - 알 수 있는 항목이 " + str(len(parts) - len(missing)) + "개뿐이라 참고용"
+    return out
 
 
 def _public_metrics(m):
@@ -383,8 +406,8 @@ def rent_adjust(score_result, rent_ratio):
 
 
 EXPLAIN = (
-    "닻 점수(0~100) = 수요 30% + 매출력 25% + 경쟁 15% + 생존 15% + 추세 15%. "
-    "각 항목은 서울에서 같은 업종을 하는 상권들과 비교한 순위(백분위)이며, "
-    "데이터가 없는 항목은 중간값으로 계산. 등급: A 75점 이상, B 60~74, C 45~59, D 45 미만. "
+    "닻 점수(0~100) = 서울에서 같은 업종을 하는 상권 중 종합 순위. 80점이면 상위 20%. "
+    "종합은 수요 30% + 매출력 25% + 경쟁 15% + 생존 15% + 추세 15%(각각 서울 대비 순위)이고, "
+    "데이터가 없는 항목은 보수적으로 40점으로 계산. 등급: A 80점 이상(상위 20%), B 60~79, C 40~59, D 40 미만. "
     "매물 월세를 알면 임대료가 예상 매출의 15%를 넘을 때부터 감점."
 )
