@@ -11,8 +11,8 @@
   2) 관심 유동인구     - 하루 유동인구 × 이 업종 주 고객층과의 궁합 (높을수록 좋음)
   3) 폐업률            - 이 상권에서 이 업종이 문 닫는 비율 (낮을수록 좋음)
 
-점수 = 100 × (0.45 × 매출 순위 + 0.30 × 유동인구 순위 + 0.25 × 생존 순위)
-(순위는 0~1 사이 백분위. 가중치는 CONFIG처럼 아래 WEIGHTS에서 바꿀 수 있다)
+점수는 dat_score.py의 '닻 점수'(수요·매출력·경쟁·생존·추세)를 쓴다.
+(예전 WEIGHTS는 더 이상 순위에 쓰지 않음)
 
 데이터 출처: 서울시 상권분석서비스 (추정매출·점포·길단위인구·상권영역)
 """
@@ -285,18 +285,23 @@ def recommend_locations(business, gu=None, top_n=10, target_ages=None):
                 c["진입시_예측_월매출_만원"] = {"하위10%": p["하위10%"], "중앙": p["중앙"], "상위10%": p["상위10%"]}
     except Exception:
         preds = {}
-    sales_key = [((c.get("진입시_예측_월매출_만원") or {}).get("중앙") if preds else c["서울평균_대비_매출지수"])
-                 for c in candidates]
-    pr_sales = _percentile_ranks(sales_key)
-    pr_traffic = _percentile_ranks([c["하루_관심_유동인구"] for c in candidates])
-    pr_closure = _percentile_ranks([c["폐업률"] for c in candidates])
-    for c, s, t, cl in zip(candidates, pr_sales, pr_traffic, pr_closure):
-        c["점수"] = round(100 * (WEIGHTS["sales"] * s + WEIGHTS["traffic"] * t + WEIGHTS["survival"] * (1 - cl)), 1)
-        c["점수_구성"] = {
-            "점포당매출": "상위 " + str(max(1, round((1 - s) * 100))) + "%",
-            "관심유동인구": "상위 " + str(max(1, round((1 - t) * 100))) + "%",
-            "폐업률_낮은순": "상위 " + str(max(1, round(cl * 100))) + "%",
-        }
+    # 순위는 닻 점수(수요·매출력·경쟁·생존·추세, 서울 같은 업종 상권 대비)로 매긴다
+    from dat_score import score_all_for_svc, EXPLAIN
+    dat = score_all_for_svc(svc, target_ages)
+    for c in candidates:
+        d = dat.get(c["trdar_cd"])
+        if not d:
+            c["점수"], c["등급"] = None, None
+            continue
+        c["점수"] = d["닻_점수"]
+        c["등급"] = d["등급"]
+        c["판정"] = d["판정"]
+        c["점수_구성"] = d["항목별_서울_순위"]
+        c["근거"] = d["근거"]
+        c["점포1곳당_관심고객"] = d["지표"]["점포1곳당_관심고객"]
+        c["유동인구_증감"] = d["지표"]["유동인구_증감"]
+        c["매출_증감"] = d["지표"]["매출_증감"]
+    candidates = [c for c in candidates if c["점수"] is not None]
 
     candidates.sort(key=lambda c: c["점수"], reverse=True)
 
@@ -309,8 +314,7 @@ def recommend_locations(business, gu=None, top_n=10, target_ages=None):
         "비교한_상권_수": len(candidates),
         "서울_점포당_월매출_중앙값_만원": round(seoul_median) if seoul_median else None,
         "추천_상권": candidates[:top_n],
-        "매출_순위_기준": "예측 모델(내가 들어간 뒤 점포당 월매출 중앙값)" if model_info else "현재 점포당 월매출(서울 평균 대비)",
         "예측모델_검증": model_info,
-        "점수_계산법": "점포당 매출(서울 평균 대비) 45% + 관심 유동인구 30% + 낮은 폐업률 25% (각각 비교 상권 중 백분위)",
+        "점수_계산법": EXPLAIN,
         "참고": "점포당 월매출 = 서울시 추정매출(카드결제 보정값, 전체 매출로 간주) ÷ 같은 업종 점포 수(프랜차이즈 포함). 점포 " + str(MIN_STORES) + "곳 미만 상권은 제외",
     }

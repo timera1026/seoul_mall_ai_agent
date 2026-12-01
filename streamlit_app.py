@@ -12,6 +12,7 @@ import streamlit.components.v1 as components
 import pandas as pd
 from dotenv import load_dotenv
 from anthropic import Anthropic, AuthenticationError, APIError
+from dat_score import score_area, score_one, rent_adjust
 
 load_dotenv()
 
@@ -158,13 +159,13 @@ SYSTEM_PROMPT_FOUNDER = (
     "숫자는 모두 공공데이터 기반 추정치이므로 '확정'처럼 말하지 말고, 그렇다고 겁을 주지도 마세요.\n\n"
     "질문 유형별로 다음처럼 도구를 쓰세요.\n"
     "A) '이 위치(주소/역)에서 뭘 하면 좋을까?' 같은 위치 기반 질문: analyze_trade_area와 "
-    "analyze_foot_traffic을 함께 호출하세요. 그 다음 demand_based_recommendations의 gap_score 상위 "
-    "업종 중 2~3개를 골라 각각 estimate_target_customers를 호출해 업종별 관심고객 수를 구하세요. "
-    "답변은 ① 이 동네 한 줄 요약(누가, 언제 오는 곳인지) ② 추천 업종 표(업종, 추천 이유 한 문장, "
-    "하루 관심고객 수, 예상 방문객 범위, 현재 경쟁 정도) ③ 피해야 할 업종(폐업률이 높은 업종) 순서로 쓰세요.\n"
+    "analyze_foot_traffic을 함께 호출하세요. 추천 업종은 반드시 닻_점수_업종순위의 추천_업종 순서를 그대로 따르고, "
+    "상위 2~3개 업종은 각각 estimate_target_customers를 호출해 하루 관심고객과 예상 방문객을 구하세요. "
+    "답변은 ① 이 동네 한 줄 요약(누가, 언제 오는 곳인지) ② 추천 업종 표(업종, 닻 점수·등급, 근거 한 문장, "
+    "하루 관심고객 수, 예상 방문객 범위) ③ 피할_업종(점수가 낮은 업종과 그 이유) 순서로 쓰세요.\n"
     "B) '카페 하고 싶은데 어디가 좋을까?' 같은 업종 기반 질문: recommend_locations_for_business를 "
     "호출하세요. 사용자가 원하는 지역(구)을 말했으면 gu에 넣으세요. 답변은 상위 5곳 표(순위, 상권명, "
-    "자치구, 점수, 점포당 월매출 추정, 서울평균 대비 지수, 점포 수, 폐업률, 하루 유동인구)와 각 상권을 추천하는 이유 한 문장을 쓰고, "
+    "자치구, 닻 점수·등급, 점포당 월매출 추정, 서울평균 대비 지수, 점포 수, 폐업률, 하루 유동인구)와 각 상권의 근거 한 문장을 쓰고, "
     "서울평균_대비_매출지수로 상위 상권이 서울 평균 가게보다 몇 배 버는지 짚어주세요. "
     "추천 상권에 진입시_예측_월매출_만원이 있으면 '내가 들어갔을 때 예상 월매출 O~O만원(중앙 O만원)'도 표에 넣고, "
     "예측모델_검증의 오차 중앙값을 한 줄로 밝히세요. "
@@ -173,7 +174,7 @@ SYSTEM_PROMPT_FOUNDER = (
     "1위 상권에 대해서는 analyze_foot_traffic을 추가로 호출해 언제 사람이 많은지도 짧게 설명하면 좋습니다.\n"
     "C) 특정 매물(보증금, 월세, 평수 등)을 주며 '얼마나 남을까?'를 묻는 질문: predict_listing_profit을 "
     "호출하세요. 업종이나 월세·평수 중 빠진 게 있으면 추측하지 말고 먼저 짧게 물어보세요(보증금·관리비·권리금·층은 "
-    "모르면 비워도 됨). 답변은 ① 판정 한 줄 ② 시나리오 표(보수/보통/낙관: 월매출, 월비용, 월순이익) "
+    "모르면 비워도 됨). 답변은 ⓪ 닻_점수(임대료 반영 점수·등급과 근거) ① 판정 한 줄 ② 시나리오 표(보수/보통/낙관: 월매출, 월비용, 월순이익) "
     "③ 보통 시나리오 비용 내역에서 큰 항목 3~4개 ④ 손익분기 월매출과 손익분기 하루 손님 수 "
     "⑤ 임대료_매출_비율이 15%를 넘으면 경고 ⑥ 초기투자 합계와 투자금 회수 기간 순서로 쓰세요. "
     "매출_예측_모델이 있으면 시나리오는 검증된 예측 범위(하위10%~상위10%)이므로 '실제 매출이 이 범위에 들어갈 "
@@ -185,6 +186,9 @@ SYSTEM_PROMPT_FOUNDER = (
     "점을 반드시 한 줄로 알려주세요. 사용자가 위치는 정했지만 업종을 못 정했다면 A) 흐름으로 추천 업종 2~3개를 "
     "고른 뒤 각각 predict_listing_profit을 호출해 비교표를 만들어 주세요.\n\n"
     "도구 결과 해석 원칙:\n"
+    "- 닻 점수는 앱이 계산한 공식 점수입니다. 점수·등급·순위를 직접 지어내거나 바꾸지 말고, 결과의 근거 목록을 쉬운 말로 풀어 설명하세요. "
+    "처음 닻 점수를 말할 때 '수요·매출력·경쟁·생존·추세 5가지를 서울 같은 업종 상권과 비교한 100점 만점 점수'라고 한 줄로 소개하세요. "
+    "데이터_부족_항목이 있으면 그 항목은 중간값으로 계산했다고 짧게 밝히세요.\n"
     "- estimate_target_customers 결과는 '하루 관심고객 약 O명, 하루 예상 방문객 O~O명(전환율 1~4% 가정)'처럼 "
     "반드시 숫자로 말하세요.\n"
     "- analyze_foot_traffic 결과로 평일형/주말형, 출근 도착형/퇴근 귀가형 같은 동네 성격을 쉬운 말로 설명하세요.\n"
@@ -404,6 +408,14 @@ def resolve_trade_area(keyword, address):
     return primary, geo
 
 
+def _safe_dat(fn):
+    """닻 점수 계산이 실패해도 다른 분석 결과는 그대로 보여주기 위한 안전장치."""
+    try:
+        return fn()
+    except Exception as e:
+        return {"error": "닻 점수를 계산하지 못했습니다: " + str(e)[:200]}
+
+
 def run_tool(tool_name, tool_input):
     if tool_name == "analyze_trade_area":
         result = analyze_single_area(
@@ -426,7 +438,8 @@ def run_tool(tool_name, tool_input):
             "resident_population": result.get("resident_population"),
             "resident_population_level": result.get("resident_population_level"),
             "trade_area_match_method": result.get("trade_area_match_method"),
-            "demand_based_recommendations": result.get("demand_recommendations"),
+            "demand_based_recommendations": result.get("demand_recommendations"),  # 임대인 모드용 (기존 방식)
+            "닻_점수_업종순위": _safe_dat(lambda: score_area(result.get("trdar_cd"))) if result.get("trdar_cd") else None,
             "geo": result.get("geo"),
             "error": result["error"],
         }
@@ -479,6 +492,9 @@ def run_tool(tool_name, tool_input):
         )
         result["상권명"] = primary.get("trdar_cd_nm")
         result["geo"] = geo
+        if not result.get("error"):
+            base_score = _safe_dat(lambda: score_one(primary["trdar_cd"], tool_input["business"]))
+            result["닻_점수"] = rent_adjust(base_score, result.get("임대료_매출_비율"))
         return result
 
     if tool_name == "recommend_locations_for_business":
@@ -621,8 +637,8 @@ def build_charts_from_tool_call(tool_name, result):
         top = (result.get("추천_상권") or [])[:7]
         if top:
             charts.append({
-                "title": (result.get("업종") or "") + " - 추천 상권 점포당 월 추정매출(만원)",
-                "data": {str(i + 1) + ". " + str(c["상권명"]): c["점포당_월매출_추정_만원"] for i, c in enumerate(top)},
+                "title": (result.get("업종") or "") + " - 추천 상권 닻 점수 (100점 만점)",
+                "data": {str(i + 1) + ". " + str(c["상권명"]): c.get("점수") for i, c in enumerate(top)},
             })
 
     if tool_name == "analyze_foot_traffic":
