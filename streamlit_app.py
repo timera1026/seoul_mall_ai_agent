@@ -11,7 +11,7 @@ import streamlit as st
 import streamlit.components.v1 as components
 import pandas as pd
 from dotenv import load_dotenv
-from anthropic import Anthropic, AuthenticationError
+from anthropic import Anthropic, AuthenticationError, APIError
 
 load_dotenv()
 
@@ -40,7 +40,9 @@ from foot_traffic import (
     inspect_new_apis,
 )
 
-MODEL_NAME = "claude-sonnet-4-5"
+# Claude Sonnet 4.5는 2026-11-30에 종료되어 후속 모델로 교체.
+# 모델을 바꾸고 싶으면 Streamlit Secrets에 CLAUDE_MODEL = "모델이름" 을 넣으면 된다.
+MODEL_NAME = os.getenv("CLAUDE_MODEL") or "claude-sonnet-5-5"
 
 SYSTEM_PROMPT = (
     "당신은 건설사/디벨로퍼(임대인) 내부 실무자를 돕는 상권·임대 전략 전문가입니다. "
@@ -1428,6 +1430,21 @@ def main():
                         "console.anthropic.com에서 새 키를 만든 뒤, Streamlit Cloud의 "
                         "Settings → Secrets에 있는 ANTHROPIC_API_KEY 값을 바꿔주세요."
                     )
+                    st.stop()
+                except APIError as e:
+                    # 모델 종료, 크레딧 부족, 서버 혼잡 등: 앱이 멈추지 않고 이유를 보여준다
+                    st.session_state.api_messages.pop()
+                    st.session_state.display_messages.pop()
+                    msg = str(getattr(e, "message", "") or e)
+                    hint = ""
+                    if "credit" in msg.lower():
+                        hint = "Anthropic 계정의 크레딧이 부족해요. console.anthropic.com → Billing에서 충전해 주세요."
+                    elif "not_found" in msg.lower() or "model" in msg.lower():
+                        hint = "AI 모델 이름이 맞지 않아요. Secrets의 CLAUDE_MODEL 값을 확인해 주세요."
+                    elif "overloaded" in msg.lower() or "rate" in msg.lower():
+                        hint = "AI 서버가 잠시 바빠요. 30초쯤 뒤에 다시 질문해 주세요."
+                    st.error("AI 답변을 받지 못했어요. " + hint + "\n\n(자세한 내용: " + msg[:300] + ")")
+                    st.button("↩︎ 처음 화면으로 돌아가기")  # 누르면 화면이 새로 그려진다
                     st.stop()
             st.markdown(fix_markdown_tables(final_text))
 
