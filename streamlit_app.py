@@ -976,8 +976,102 @@ def warm_up_sales_model():
     return True
 
 
+SEOUL_GU = [
+    "강남구", "강동구", "강북구", "강서구", "관악구", "광진구", "구로구", "금천구", "노원구",
+    "도봉구", "동대문구", "동작구", "마포구", "서대문구", "서초구", "성동구", "성북구", "송파구",
+    "양천구", "영등포구", "용산구", "은평구", "종로구", "중구", "중랑구",
+]
+
+
+def ask(question):
+    """질문을 대화창으로 보내고 화면을 새로 그린다."""
+    st.session_state.pending_question = question
+    st.rerun()
+
+
+def listing_form(form_key):
+    """매물 정보를 받아 '얼마나 남을까?' 질문을 만든다. 첫 화면 탭과 사이드바에서 같이 쓴다."""
+    with st.form(form_key):
+        f_addr = st.text_input("매물 위치 (역 이름이나 주소)", placeholder="예: 망원역, 서울 마포구 망원동 123")
+        f_biz = st.text_input("하려는 업종", placeholder="예: 카페, 치킨, 미용실")
+        c1, c2 = st.columns(2)
+        f_area = c1.number_input("전용면적(평)", min_value=1.0, value=15.0, step=1.0)
+        f_floor = c2.selectbox("층", ["1층", "2층", "3층 이상", "지하"])
+        f_deposit = c1.number_input("보증금(만원)", min_value=0, value=3000, step=500)
+        f_rent = c2.number_input("월세(만원)", min_value=0, value=200, step=10)
+        f_maint = c1.number_input("관리비(만원, 모르면 0)", min_value=0, value=0, step=5)
+        f_premium = c2.number_input("권리금(만원)", min_value=0, value=0, step=500)
+        submitted = st.form_submit_button("💵 수익 계산하기", use_container_width=True)
+    if submitted:
+        if not f_addr or not f_biz:
+            st.warning("매물 위치와 업종을 입력해 주세요.")
+        else:
+            floor_txt = {"1층": "1층", "2층": "2층", "3층 이상": "3층", "지하": "지하1층"}[f_floor]
+            ask(
+                f_addr + "에 있는 매물에서 " + f_biz + "를 하면 한 달에 얼마나 남을까? "
+                + "전용 " + str(f_area) + "평, " + floor_txt + ", 보증금 " + str(f_deposit) + "만원, "
+                + "월세 " + str(f_rent) + "만원"
+                + (", 관리비 " + str(f_maint) + "만원" if f_maint else ", 관리비는 몰라")
+                + (", 권리금 " + str(f_premium) + "만원" if f_premium else ", 권리금 없음")
+            )
+
+
+def render_home():
+    """창업자 첫 화면: 닻의 세 가지 질문을 탭으로 보여준다."""
+    st.markdown("#### 무엇이 궁금하세요?")
+    tab1, tab2, tab3 = st.tabs(["📍 이 자리엔 뭐가 맞을까?", "🔎 이 업종은 어디가 좋을까?", "💵 이 매물로 얼마 벌까?"])
+
+    with tab1:
+        st.caption("주소나 역 이름을 넣으면 어울리는 업종, 유동인구, 관심 고객 수를 알려드려요.")
+        with st.form("home_place"):
+            place = st.text_input("위치", placeholder="예: 망원역, 청량리역, 서울 성동구 성수동")
+            go = st.form_submit_button("📍 이 자리 분석하기", use_container_width=True)
+        if go:
+            if not place.strip():
+                st.warning("위치를 입력해 주세요.")
+            else:
+                ask(place.strip() + " 근처에서 무슨 가게를 하면 좋을까?")
+
+    with tab2:
+        st.caption("하고 싶은 업종을 넣으면 수요는 많고 경쟁은 덜한 상권을 추천해 드려요.")
+        with st.form("home_business"):
+            biz = st.text_input("하고 싶은 업종", placeholder="예: 카페, 치킨, 네일숍, 미용실")
+            c1, c2 = st.columns(2)
+            gu = c1.selectbox("지역", ["서울 전체"] + SEOUL_GU)
+            ages = c2.multiselect("주 고객 연령대 (선택)", ["10대", "20대", "30대", "40대", "50대", "60대 이상"])
+            go2 = st.form_submit_button("🔎 좋은 자리 찾기", use_container_width=True)
+        if go2:
+            if not biz.strip():
+                st.warning("업종을 입력해 주세요.")
+            else:
+                where = "서울에서" if gu == "서울 전체" else gu + "에서"
+                who = (" 주 고객은 " + ", ".join(ages) + "야.") if ages else ""
+                ask(biz.strip() + "를 하고 싶은데 " + where + " 어디가 좋을까?" + who)
+
+    with tab3:
+        st.caption("보고 있는 매물 정보를 넣으면 한 달에 얼마 남을지 계산해 드려요.")
+        listing_form("home_listing")
+
+    with st.expander("💬 예시 질문 보기 (눌러서 바로 질문)"):
+        examples = [
+            "망원역 근처에서 무슨 가게를 하면 좋을까?",
+            "카페를 하고 싶은데 서울에서 어디가 좋을까?",
+            "마포구에서 20~30대 여성 대상 네일숍 하기 좋은 곳 추천해줘",
+            "청량리역에 치킨집 열면 하루 손님 몇 명쯤 올까?",
+            "망원역 1층 15평, 보증금 3천에 월세 250인 자리에서 카페 하면 얼마 남을까?",
+            "성수역 근처 20평 2층 월세 300 매물, 어떤 업종이 제일 많이 남을까?",
+        ]
+        cols = st.columns(2)
+        for i, q in enumerate(examples):
+            if cols[i % 2].button(q, key="ex_" + str(i), use_container_width=True):
+                ask(q)
+
+    st.caption("※ 모든 숫자는 서울시 공공데이터를 바탕으로 한 추정치예요. 실제 계약 전에는 현장 확인을 꼭 함께 해 주세요.")
+
+
+
 def main():
-    st.set_page_config(page_title="서울시 상권 분석 AI ChatBot", page_icon="🏢")
+    st.set_page_config(page_title="닻 DAT · 창업 입지 AI", page_icon="⚓")
 
     # 새 답변이 나올 때 화면이 순간이동하듯 뚝뚝 끊기지 않고
     # 부드럽게 스크롤되도록 하는 CSS
@@ -995,7 +1089,7 @@ def main():
     with st.sidebar:
         mode = st.radio(
             "누가 쓰나요?",
-            ["🧑‍🍳 창업자 (가게를 열고 싶어요)", "🏢 임대인 (상가를 채우고 싶어요)"],
+            ["🧑‍🍳 창업자 (가게를 열고 싶어요)", "🏢 임대인 (상가를 채우고 싶어요 · 베타)"],
             key="user_mode",
         )
     is_founder = mode.startswith("🧑‍🍳")
@@ -1008,8 +1102,8 @@ def main():
     st.session_state.last_mode = mode
 
     if is_founder:
-        st.title("🧑‍🍳 서울 창업 입지 AI")
-        st.caption("어디에, 무엇을 열면 좋을지 공공데이터로 같이 따져봐요.")
+        st.title("⚓ 닻 DAT")
+        st.caption("창업 전에, 확실한 자리에 닻을 내리세요. 서울 공공데이터로 자리·업종·수익을 같이 따져봐요.")
     else:
         st.title("🏢 서울시 상권 분석 AI ChatBot")
         st.caption("궁금한 상권의 유동인구, 업종 분포, 추천 임대료를 물어보세요.")
@@ -1023,78 +1117,63 @@ def main():
     warm_up_sales_model()
 
     with st.sidebar:
-        with st.expander("🧠 매출 예측 모델 검증 결과"):
-            st.caption(
-                "여러 예측 방법을 실제 서울시 데이터로 '다음 분기 매출 맞히기' 시험을 보게 한 결과입니다. 가장 정확한 방법을 채택합니다. "
-                "처음 켜면 학습에 2~4분 걸립니다."
-            )
-            if st.button("검증 결과 보기"):
-                with st.spinner("모델 확인 중... (아직 학습 중이면 끝날 때까지 기다립니다)"):
-                    rep = sales_model.model_report()
-                if rep.get("error"):
-                    st.error(rep["error"])
-                else:
-                    names = {
-                        "시간검증_채택_최근2분기평균": "✅ 채택: 최근 2분기 실적 평균",
-                        "시간검증_모델A": "🧠 모델A (지난 분기 매출 포함)",
-                        "시간검증_모델B": "🧠 모델B (동네 특성만)",
-                        "시간검증_기준선_지난분기값": "📏 기준선: 지난 분기 값 그대로",
-                        "시간검증_기준선_업종중앙값": "📏 기준선: 서울 업종 중앙값",
-                        "공간검증_모델B(처음보는상권)": "🗺️ 실적 없는 상권용 ML (모델B)",
-                    }
-                    for key, label in names.items():
-                        m = rep.get(key)
-                        if not isinstance(m, dict):
-                            continue
-                        parts = ["오차 중앙값 " + str(m.get("오차_중앙값(%)")) + "%",
-                                 "±30% 안 " + str(m.get("오차_30%이내_비율(%)")) + "%"]
-                        if "80%구간_적중률(%)" in m:
-                            parts.append("범위 적중 " + str(m["80%구간_적중률(%)"]) + "%")
-                        if "80%구간_적중률_보정전(%)" in m:
-                            parts.append("범위 적중(보정 전) " + str(m["80%구간_적중률_보정전(%)"]) + "%")
-                        st.markdown("**" + label + "**  \n" + " · ".join(parts))
-                    st.caption(rep.get("설명", ""))
-                    st.write("기준 분기:", rep.get("기준_분기"), "· 학습 사례:", rep.get("학습_사례수"))
-            if st.button("모델 다시 학습"):
-                with st.spinner("최신 데이터로 다시 학습 중... (2~4분)"):
-                    sales_model.get_model(force=True)
-                st.success("다시 학습했습니다. '검증 결과 보기'를 눌러 확인하세요.")
+        # 개발용 메뉴: 주소 끝에 ?dev=1 을 붙였을 때만 보인다 (발표 화면을 깔끔하게)
+        if st.query_params.get("dev") == "1":
+            with st.expander("🧠 매출 예측 모델 검증 결과"):
+                st.caption(
+                    "여러 예측 방법을 실제 서울시 데이터로 '다음 분기 매출 맞히기' 시험을 보게 한 결과입니다. 가장 정확한 방법을 채택합니다. "
+                    "처음 켜면 학습에 2~4분 걸립니다."
+                )
+                if st.button("검증 결과 보기"):
+                    with st.spinner("모델 확인 중... (아직 학습 중이면 끝날 때까지 기다립니다)"):
+                        rep = sales_model.model_report()
+                    if rep.get("error"):
+                        st.error(rep["error"])
+                    else:
+                        names = {
+                            "시간검증_채택_최근2분기평균": "✅ 채택: 최근 2분기 실적 평균",
+                            "시간검증_모델A": "🧠 모델A (지난 분기 매출 포함)",
+                            "시간검증_모델B": "🧠 모델B (동네 특성만)",
+                            "시간검증_기준선_지난분기값": "📏 기준선: 지난 분기 값 그대로",
+                            "시간검증_기준선_업종중앙값": "📏 기준선: 서울 업종 중앙값",
+                            "공간검증_모델B(처음보는상권)": "🗺️ 실적 없는 상권용 ML (모델B)",
+                        }
+                        for key, label in names.items():
+                            m = rep.get(key)
+                            if not isinstance(m, dict):
+                                continue
+                            parts = ["오차 중앙값 " + str(m.get("오차_중앙값(%)")) + "%",
+                                     "±30% 안 " + str(m.get("오차_30%이내_비율(%)")) + "%"]
+                            if "80%구간_적중률(%)" in m:
+                                parts.append("범위 적중 " + str(m["80%구간_적중률(%)"]) + "%")
+                            if "80%구간_적중률_보정전(%)" in m:
+                                parts.append("범위 적중(보정 전) " + str(m["80%구간_적중률_보정전(%)"]) + "%")
+                            st.markdown("**" + label + "**  \n" + " · ".join(parts))
+                        st.caption(rep.get("설명", ""))
+                        st.write("기준 분기:", rep.get("기준_분기"), "· 학습 사례:", rep.get("학습_사례수"))
+                if st.button("모델 다시 학습"):
+                    with st.spinner("최신 데이터로 다시 학습 중... (2~4분)"):
+                        sales_model.get_model(force=True)
+                    st.success("다시 학습했습니다. '검증 결과 보기'를 눌러 확인하세요.")
 
-        with st.expander("🔧 데이터 점검 (개발용)"):
-            st.caption("새로 연결한 서울시 API들이 실제로 데이터를 주는지, 필드 이름이 무엇인지 확인합니다.")
-            if st.button("점검 실행"):
-                with st.spinner("API 확인 중..."):
-                    st.json(inspect_new_apis())
+            with st.expander("🔧 데이터 점검 (개발용)"):
+                st.caption("새로 연결한 서울시 API들이 실제로 데이터를 주는지, 필드 이름이 무엇인지 확인합니다.")
+                if st.button("점검 실행"):
+                    with st.spinner("API 확인 중..."):
+                        st.json(inspect_new_apis())
 
-        if is_founder:
+        if st.session_state.get("display_messages"):
+            if st.button("🔄 처음 화면으로", use_container_width=True):
+                st.session_state.display_messages = []
+                st.session_state.api_messages = []
+                st.rerun()
+
+        if is_founder and st.session_state.get("display_messages"):
             st.header("🏠 매물 수익 계산기")
             st.caption("보고 있는 매물 정보를 넣으면 한 달에 얼마 남을지 계산해 드려요.")
-            with st.form("listing_form"):
-                f_addr = st.text_input("매물 위치 (역 이름이나 주소)", placeholder="예: 망원역, 서울 마포구 망원동 123")
-                f_biz = st.text_input("하려는 업종", placeholder="예: 카페, 치킨, 미용실")
-                c1, c2 = st.columns(2)
-                f_area = c1.number_input("전용면적(평)", min_value=1.0, value=15.0, step=1.0)
-                f_floor = c2.selectbox("층", ["1층", "2층", "3층 이상", "지하"])
-                f_deposit = c1.number_input("보증금(만원)", min_value=0, value=3000, step=500)
-                f_rent = c2.number_input("월세(만원)", min_value=0, value=200, step=10)
-                f_maint = c1.number_input("관리비(만원, 모르면 0)", min_value=0, value=0, step=5)
-                f_premium = c2.number_input("권리금(만원)", min_value=0, value=0, step=500)
-                submitted = st.form_submit_button("💵 수익 계산하기", use_container_width=True)
-            if submitted:
-                if not f_addr or not f_biz:
-                    st.warning("매물 위치와 업종을 입력해 주세요.")
-                else:
-                    floor_txt = {"1층": "1층", "2층": "2층", "3층 이상": "3층", "지하": "지하1층"}[f_floor]
-                    q = (
-                        f_addr + "에 있는 매물에서 " + f_biz + "를 하면 한 달에 얼마나 남을까? "
-                        + "전용 " + str(f_area) + "평, " + floor_txt + ", 보증금 " + str(f_deposit) + "만원, "
-                        + "월세 " + str(f_rent) + "만원"
-                        + (", 관리비 " + str(f_maint) + "만원" if f_maint else ", 관리비는 몰라")
-                        + (", 권리금 " + str(f_premium) + "만원" if f_premium else ", 권리금 없음")
-                    )
-                    st.session_state.pending_question = q
-                    st.rerun()
+            listing_form("listing_form_sidebar")
 
+    with st.sidebar:
         if not is_founder:
             st.header("📐 도면 기반 호실별 분석")
 
@@ -1217,22 +1296,8 @@ def main():
             if msg.get("map_info"):
                 render_naver_map(msg["map_info"]["lat"], msg["map_info"]["lng"], msg["map_info"]["title"])
 
-    examples = []
     if is_founder and not st.session_state.display_messages and "pending_question" not in st.session_state:
-        st.write("**이렇게 물어보세요** (눌러서 바로 질문)")
-        examples = [
-            "망원역 근처에서 무슨 가게를 하면 좋을까?",
-            "카페를 하고 싶은데 서울에서 어디가 좋을까?",
-            "마포구에서 20~30대 여성 대상 네일숍 하기 좋은 곳 추천해줘",
-            "청량리역에 치킨집 열면 하루 손님 몇 명쯤 올까?",
-            "망원역 1층 15평, 보증금 3천에 월세 250인 자리에서 카페 하면 얼마 남을까?",
-            "성수역 근처 20평 2층 월세 300 매물, 어떤 업종이 제일 많이 남을까?",
-        ]
-        cols = st.columns(2)
-        for i, q in enumerate(examples):
-            if cols[i % 2].button(q, key="ex_" + str(i), use_container_width=True):
-                st.session_state.pending_question = q
-                st.rerun()
+        render_home()
 
     placeholder = "예: 카페 하려면 어디가 좋아?" if is_founder else "예: OO역 상권은 어때?"
     user_input = st.chat_input(placeholder) or st.session_state.pop("pending_question", None)
