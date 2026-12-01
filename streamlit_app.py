@@ -976,6 +976,115 @@ def warm_up_sales_model():
     return True
 
 
+# ---------------------------------------------------------------------------
+# 디자인: 발표 자료와 같은 색 (남색 #14213D, 주황 #D04A02, 크림 #F7F5F0)
+# ---------------------------------------------------------------------------
+DAT_CSS = """
+<style>
+@import url('https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable.min.css');
+
+:root { --navy:#14213D; --navy2:#1E2D4F; --orange:#D04A02; --orange-soft:#FBE3D3; --cream:#F7F5F0; --line:#E6E0D4; --muted:#5B6475; }
+
+html, body, p, li, td, th, h1, h2, h3, h4, label, input, textarea, button p, [data-testid="stMarkdownContainer"] {
+  font-family: 'Pretendard Variable', Pretendard, -apple-system, 'Noto Sans KR', sans-serif !important;
+}
+[data-testid="stIconMaterial"] { font-family: 'Material Symbols Rounded' !important; }
+html, body, [data-testid="stAppViewContainer"] { scroll-behavior: smooth !important; background: var(--cream); }
+
+/* Streamlit 기본 메뉴·Deploy 버튼·푸터 숨기기 */
+#MainMenu, footer, [data-testid="stToolbar"], [data-testid="stDecoration"], [data-testid="stStatusWidget"] { display:none !important; }
+header[data-testid="stHeader"] { background: transparent; }
+
+.block-container, [data-testid="stMainBlockContainer"] { max-width: 920px; padding-top: 3rem; padding-bottom: 7rem; }
+
+/* 사이드바: 남색 */
+[data-testid="stSidebar"] { background: var(--navy); }
+[data-testid="stSidebar"] * { color: #E8ECF4; }
+[data-testid="stSidebar"] h1, [data-testid="stSidebar"] h2, [data-testid="stSidebar"] h3 { color:#FFFFFF; font-size: 1.05rem; font-weight: 700; }
+[data-testid="stSidebar"] [data-testid="stCaptionContainer"] p { color:#AAB4C8; }
+[data-testid="stSidebar"] input, [data-testid="stSidebar"] [data-baseweb="select"] > div { background:#24345A !important; color:#FFFFFF !important; border-color:#33456E !important; }
+[data-testid="stSidebar"] [data-testid="stForm"] { border:1px solid #33456E; border-radius:14px; background: var(--navy2); }
+[data-testid="stSidebar"] button[kind="secondary"] { background: transparent; border:1px solid #4A5B82; color:#FFFFFF; }
+[data-testid="stSidebar"] button[kind="secondary"]:hover { border-color: var(--orange); color:#FFFFFF; }
+.dat-side-logo { font-size: 1.5rem; font-weight: 800; color:#FFFFFF; letter-spacing:-0.02em; margin: 0 0 .2rem; }
+.dat-side-logo span { color:#F08A4B; }
+.dat-side-sub { font-size:.82rem; color:#AAB4C8; margin:0 0 1.2rem; }
+
+/* 첫 화면 히어로 */
+.dat-hero { background: var(--navy); border-radius: 22px; padding: 2.4rem 2.6rem 2.2rem; color:#F7F5F0; margin-bottom: 1.6rem; position: relative; overflow: hidden; }
+.dat-hero:after { content:""; position:absolute; right:-60px; top:-60px; width:220px; height:220px; border-radius:50%; border: 28px solid rgba(208,74,2,.18); }
+.dat-hero .bar { width:48px; height:6px; background: var(--orange); border-radius: 3px; margin-bottom: 1.1rem; }
+.dat-hero .eyebrow { font-size:.82rem; font-weight:700; letter-spacing:.12em; color:#F08A4B; margin:0 0 .5rem; }
+.dat-hero h1 { font-size: 2.6rem; font-weight: 800; letter-spacing:-0.03em; color:#FFFFFF; margin:0; padding:0; line-height:1.15; }
+.dat-hero p.sub { font-size:1.08rem; color:#C9D2E3; margin:.7rem 0 0; line-height:1.6; }
+.dat-mini { display:flex; align-items:center; gap:.6rem; margin: 0 0 1.2rem; }
+.dat-mini b { font-size:1.25rem; font-weight:800; color: var(--navy); }
+.dat-mini span { color: var(--muted); font-size:.92rem; }
+
+.dat-section { font-size: 1.15rem; font-weight: 700; color: var(--navy); margin: .2rem 0 .6rem; }
+
+/* 탭 → 알약 모양 선택 버튼 */
+[data-testid="stTabs"] [role="tablist"] { gap: .5rem; border: none !important; box-shadow: none !important; flex-wrap: wrap; overflow: visible; }
+[data-testid="stTabs"] [role="tablist"]::before, [data-testid="stTabs"] [role="tablist"]::after { display:none !important; }
+[data-testid="stTab"] { background:#FFFFFF; border:1px solid var(--line) !important; border-radius: 999px !important; padding: .55rem 1.1rem !important; box-shadow:none !important; }
+[data-testid="stTab"]::after, [data-testid="stTab"]::before, [data-testid="stTabs"] .react-aria-SelectionIndicator { display:none !important; }
+[data-testid="stTab"] p { font-size: .95rem !important; font-weight: 600; color: var(--navy) !important; }
+[data-testid="stTab"][aria-selected="true"] { background: var(--navy); border-color: var(--navy) !important; }
+[data-testid="stTab"][aria-selected="true"] p { color:#FFFFFF !important; }
+[data-testid="stTab"]:hover { border-color: var(--orange) !important; }
+[data-testid="stTabPanel"] { padding-top: 1rem; }
+
+/* 입력 카드 */
+[data-testid="stMain"] [data-testid="stForm"] { background:#FFFFFF; border:1px solid var(--line); border-radius:18px; padding: 1.4rem 1.5rem 1.1rem; box-shadow: 0 1px 2px rgba(20,33,61,.04), 0 8px 24px rgba(20,33,61,.05); }
+[data-testid="stMain"] input, [data-testid="stMain"] [data-baseweb="select"] > div { background:#FBFAF7 !important; border-radius:10px !important; }
+[data-testid="stMain"] [data-testid="stWidgetLabel"] p { font-weight:600; color: var(--navy); }
+[data-testid="stSidebar"] [data-testid="stWidgetLabel"] p { color:#AAB4C8; font-size:.82rem; font-weight:600; }
+button[kind="primaryFormSubmit"], button[kind="primary"] { background: var(--orange) !important; border:none !important; border-radius: 12px !important; padding: .7rem 1rem !important; font-weight:700 !important; }
+button[kind="primaryFormSubmit"]:hover, button[kind="primary"]:hover { background:#B33F00 !important; }
+button[kind="primaryFormSubmit"] p, button[kind="primary"] p { font-weight:700; font-size:1rem; color:#FFFFFF; }
+
+/* 예시 질문 */
+[data-testid="stMain"] [data-testid="stExpander"] details { background:#FFFFFF; border:1px solid var(--line); border-radius:14px; }
+[data-testid="stMain"] [data-testid="stExpander"] button[kind="secondary"] { background: var(--cream); border:1px solid var(--line); border-radius: 10px; text-align:left; justify-content:flex-start; }
+[data-testid="stMain"] [data-testid="stExpander"] button[kind="secondary"]:hover { border-color: var(--orange); color: var(--orange); }
+
+/* 대화 */
+[data-testid="stChatMessage"] { background:#FFFFFF; border:1px solid var(--line); border-radius:18px; padding: 1.1rem 1.3rem; margin-bottom: .9rem; box-shadow: 0 6px 20px rgba(20,33,61,.04); }
+[data-testid="stChatMessage"]:has([aria-label="Chat message from user"]) { background: var(--orange-soft); border-color: #F3C9AE; box-shadow:none; }
+[data-testid="stChatMessage"] > div:first-child { background: var(--cream); border-radius: 10px; border:none; }
+[data-testid="stChatMessage"] table { border-collapse: separate; border-spacing:0; border:1px solid var(--line); border-radius: 12px; overflow:hidden; width:100%; font-size:.93rem; }
+[data-testid="stChatMessage"] th { background: var(--navy); color:#FFFFFF !important; font-weight:700; border:none !important; }
+[data-testid="stChatMessage"] td { border:none !important; border-top:1px solid var(--line) !important; }
+[data-testid="stChatMessage"] tr:nth-child(even) td { background:#FBFAF7; }
+[data-testid="stChatMessage"] strong { color: var(--navy); }
+
+/* 입력창 */
+[data-testid="stBottom"] > div, [data-testid="stBottomBlockContainer"] { background: var(--cream); }
+[data-testid="stChatInput"] { border-radius: 16px; border:1.5px solid var(--line); background:#FFFFFF; box-shadow: 0 8px 24px rgba(20,33,61,.08); }
+[data-testid="stChatInput"]:focus-within { border-color: var(--orange); }
+[data-testid="stChatInputSubmitButton"] { background: var(--orange) !important; border-radius: 10px; }
+[data-testid="stChatInputSubmitButton"] svg { color:#FFFFFF; fill:#FFFFFF; }
+
+.dat-note { font-size:.82rem; color: var(--muted); margin-top: 1rem; }
+@media (max-width: 640px) {
+  .dat-hero { padding: 1.7rem 1.4rem; border-radius: 18px; }
+  .dat-hero h1 { font-size: 2rem; }
+  button[data-baseweb="tab"] p { font-size: .85rem !important; }
+}
+</style>
+"""
+
+AVATARS = {"user": "🧑‍🍳", "assistant": "⚓"}
+
+DAT_HERO = """
+<div class="dat-hero">
+  <div class="bar"></div>
+  <p class="eyebrow">자영업자를 위한 AI 상권 분석</p>
+  <h1>닻 DAT</h1>
+  <p class="sub">창업 전에, 확실한 자리에 닻을 내리세요.<br>서울 공공데이터로 자리 · 업종 · 수익을 같이 따져봐요.</p>
+</div>
+"""
+
 SEOUL_GU = [
     "강남구", "강동구", "강북구", "강서구", "관악구", "광진구", "구로구", "금천구", "노원구",
     "도봉구", "동대문구", "동작구", "마포구", "서대문구", "서초구", "성동구", "성북구", "송파구",
@@ -1001,7 +1110,7 @@ def listing_form(form_key):
         f_rent = c2.number_input("월세(만원)", min_value=0, value=200, step=10)
         f_maint = c1.number_input("관리비(만원, 모르면 0)", min_value=0, value=0, step=5)
         f_premium = c2.number_input("권리금(만원)", min_value=0, value=0, step=500)
-        submitted = st.form_submit_button("💵 수익 계산하기", use_container_width=True)
+        submitted = st.form_submit_button("💵 수익 계산하기", type="primary", use_container_width=True)
     if submitted:
         if not f_addr or not f_biz:
             st.warning("매물 위치와 업종을 입력해 주세요.")
@@ -1018,14 +1127,14 @@ def listing_form(form_key):
 
 def render_home():
     """창업자 첫 화면: 닻의 세 가지 질문을 탭으로 보여준다."""
-    st.markdown("#### 무엇이 궁금하세요?")
+    st.markdown('<p class="dat-section">무엇이 궁금하세요?</p>', unsafe_allow_html=True)
     tab1, tab2, tab3 = st.tabs(["📍 이 자리엔 뭐가 맞을까?", "🔎 이 업종은 어디가 좋을까?", "💵 이 매물로 얼마 벌까?"])
 
     with tab1:
         st.caption("주소나 역 이름을 넣으면 어울리는 업종, 유동인구, 관심 고객 수를 알려드려요.")
         with st.form("home_place"):
             place = st.text_input("위치", placeholder="예: 망원역, 청량리역, 서울 성동구 성수동")
-            go = st.form_submit_button("📍 이 자리 분석하기", use_container_width=True)
+            go = st.form_submit_button("📍 이 자리 분석하기", type="primary", use_container_width=True)
         if go:
             if not place.strip():
                 st.warning("위치를 입력해 주세요.")
@@ -1039,7 +1148,7 @@ def render_home():
             c1, c2 = st.columns(2)
             gu = c1.selectbox("지역", ["서울 전체"] + SEOUL_GU)
             ages = c2.multiselect("주 고객 연령대 (선택)", ["10대", "20대", "30대", "40대", "50대", "60대 이상"])
-            go2 = st.form_submit_button("🔎 좋은 자리 찾기", use_container_width=True)
+            go2 = st.form_submit_button("🔎 좋은 자리 찾기", type="primary", use_container_width=True)
         if go2:
             if not biz.strip():
                 st.warning("업종을 입력해 주세요.")
@@ -1066,30 +1175,20 @@ def render_home():
             if cols[i % 2].button(q, key="ex_" + str(i), use_container_width=True):
                 ask(q)
 
-    st.caption("※ 모든 숫자는 서울시 공공데이터를 바탕으로 한 추정치예요. 실제 계약 전에는 현장 확인을 꼭 함께 해 주세요.")
+    st.markdown('<p class="dat-note">※ 모든 숫자는 서울시 공공데이터를 바탕으로 한 추정치예요. 실제 계약 전에는 현장 확인을 꼭 함께 해 주세요.</p>', unsafe_allow_html=True)
 
 
 
 def main():
     st.set_page_config(page_title="닻 DAT · 창업 입지 AI", page_icon="⚓")
 
-    # 새 답변이 나올 때 화면이 순간이동하듯 뚝뚝 끊기지 않고
-    # 부드럽게 스크롤되도록 하는 CSS
-    st.markdown(
-        """
-        <style>
-        html, body, [data-testid="stAppViewContainer"] {
-            scroll-behavior: smooth !important;
-        }
-        </style>
-        """,
-        unsafe_allow_html=True,
-    )
+    st.markdown(DAT_CSS, unsafe_allow_html=True)
 
     with st.sidebar:
+        st.markdown('<p class="dat-side-logo">⚓ 닻 <span>DAT</span></p><p class="dat-side-sub">창업 입지 AI · MVP</p>', unsafe_allow_html=True)
         mode = st.radio(
             "누가 쓰나요?",
-            ["🧑‍🍳 창업자 (가게를 열고 싶어요)", "🏢 임대인 (상가를 채우고 싶어요 · 베타)"],
+            ["🧑‍🍳 창업자 · 가게를 열고 싶어요", "🏢 임대인 · 상가를 채우고 싶어요 (베타)"],
             key="user_mode",
         )
     is_founder = mode.startswith("🧑‍🍳")
@@ -1102,8 +1201,10 @@ def main():
     st.session_state.last_mode = mode
 
     if is_founder:
-        st.title("⚓ 닻 DAT")
-        st.caption("창업 전에, 확실한 자리에 닻을 내리세요. 서울 공공데이터로 자리·업종·수익을 같이 따져봐요.")
+        if not st.session_state.get("display_messages") and "pending_question" not in st.session_state:
+            st.markdown(DAT_HERO, unsafe_allow_html=True)
+        else:
+            st.markdown('<div class="dat-mini"><b>⚓ 닻 DAT</b><span>창업 입지 AI</span></div>', unsafe_allow_html=True)
     else:
         st.title("🏢 서울시 상권 분석 AI ChatBot")
         st.caption("궁금한 상권의 유동인구, 업종 분포, 추천 임대료를 물어보세요.")
@@ -1289,7 +1390,7 @@ def main():
         st.session_state.api_messages = []
 
     for idx, msg in enumerate(st.session_state.display_messages):
-        with st.chat_message(msg["role"]):
+        with st.chat_message(msg["role"], avatar=AVATARS.get(msg["role"])):
             st.markdown(fix_markdown_tables(msg["content"]))
             if msg.get("charts"):
                 render_charts(msg["charts"])
@@ -1300,16 +1401,19 @@ def main():
         render_home()
 
     placeholder = "예: 카페 하려면 어디가 좋아?" if is_founder else "예: OO역 상권은 어때?"
-    user_input = st.chat_input(placeholder) or st.session_state.pop("pending_question", None)
+    # 창업자 첫 화면에서는 탭으로 질문하므로 아래 입력창을 숨긴다 (화면이 아래로 밀리지 않게)
+    on_home = is_founder and not st.session_state.display_messages and "pending_question" not in st.session_state
+    typed = None if on_home else st.chat_input(placeholder)
+    user_input = typed or st.session_state.pop("pending_question", None)
 
     if user_input:
         st.session_state.display_messages.append({"role": "user", "content": user_input, "charts": []})
-        with st.chat_message("user"):
+        with st.chat_message("user", avatar=AVATARS["user"]):
             st.markdown(user_input)
 
         st.session_state.api_messages.append({"role": "user", "content": user_input})
 
-        with st.chat_message("assistant"):
+        with st.chat_message("assistant", avatar=AVATARS["assistant"]):
             with st.spinner("생각 중..."):
                 try:
                     final_text, updated_messages, tool_call_records = get_claude_response(
@@ -1357,6 +1461,8 @@ def main():
             "charts": all_charts,
             "map_info": map_info,
         })
+        # 첫 질문 뒤에 사이드바(처음으로·수익 계산기)와 입력창이 바로 보이도록 한 번 새로 그린다
+        st.rerun()
 
 
 if __name__ == "__main__":
